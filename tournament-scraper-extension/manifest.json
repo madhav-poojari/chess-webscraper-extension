@@ -1,0 +1,32 @@
+{
+  "manifest_version": 3,
+  "name": "BRS Chess Tournament Scraper",
+  "version": "1.0.0",
+  "description": "Scrapes upcoming tournament data from uschess.org for BRS Chess Academy",
+  "permissions": [
+    "storage",
+    "tabs",
+    "activeTab"
+  ],
+  "host_permissions": [
+    "https://new.uschess.org/*",
+    "http://localhost:8080/*",
+    "https://stage-api.brschess.com/*",
+    "https://api.brschess.com/api/v1"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://new.uschess.org/upcoming-tournaments*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_popup": "popup/popup.html",
+    "default_title": "BRS Tournament Scraper"
+  },
+  "icons": {}
+}
