@@ -1,0 +1,18 @@
+{
+  "manifest_version": 3,
+  "name": "BRS Chess Academy - USCF Scraper",
+  "version": "1.0.0",
+  "description": "Scrapes USCF tournament rating history and uploads to BRS Chess Academy dashboard.",
+  "permissions": ["storage", "tabs", "scripting"],
+  "host_permissions": [
+    "https://www.uschess.org/*",
+    "http://localhost:8080/*",
+    "https://stage-dashboard-api.brschess.com/*",
+    "https://dashboard-api.brschess.com/*"
+  ],
+  "action": {
+    "default_popup": "popup/popup.html",
+    "default_title": "USCF Rating Scraper"
+  },
+  "icons": {}
+}
