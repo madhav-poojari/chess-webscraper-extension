@@ -1,4 +1,4 @@
-// background.js — Service worker: orchestrates the tournament scraping flow
+// background.js — Service worker: orchestrates the tournament and rating scraping flow
 
 let isRunning = false;
 let shouldStop = false;
@@ -193,8 +193,263 @@ async function startScraping(backendUrl, apiKey, delaySec) {
     }
 }
 
-// Listen for messages from popup
+// ============================================================
+// USCF RATING SCRAPER — Scrapes student rating history
+// ============================================================
+
+let ratingIsRunning = false;
+let ratingShouldStop = false;
+let ratingCurrentStatus = 'Idle';
+
+function ratingLog(text, level = 'info') {
+    console.log(`[rating-scraper] ${text}`);
+    broadcast({ type: 'ratingLog', text, level });
+}
+
+function setRatingStatus(text) {
+    ratingCurrentStatus = text;
+    broadcast({ type: 'ratingStatus', text });
+}
+
+// Wait for a tab to finish loading (status === "complete").
+function waitForTabLoad(tabId) {
+    return new Promise((resolve) => {
+        function listener(updatedTabId, changeInfo) {
+            if (updatedTabId === tabId && changeInfo.status === 'complete') {
+                chrome.tabs.onUpdated.removeListener(listener);
+                resolve();
+            }
+        }
+        chrome.tabs.onUpdated.addListener(listener);
+    });
+}
+
+// Wait for Cloudflare challenge to clear on a tab.
+// Polls the page title — Cloudflare shows "Just a moment..." during the challenge.
+async function waitForCloudflare(tabId, maxWaitMs = 30000) {
+    const start = Date.now();
+    while (Date.now() - start < maxWaitMs) {
+        try {
+            const [result] = await chrome.scripting.executeScript({
+                target: { tabId },
+                func: () => document.title,
+            });
+            const title = result?.result || '';
+            if (!title.includes('Just a moment') && !title.includes('Checking') && title.length > 0) {
+                return true;
+            }
+        } catch {
+            // Tab might not be ready yet
+        }
+        await sleep(1500);
+    }
+    return false;
+}
+
+// Navigate a tab to a URL, inject scraper.js, and parse the page in-tab.
+// Returns { records, hasData } from the tab context where DOMParser is available.
+async function fetchAndParseViaTab(tabId, url) {
+    await chrome.tabs.update(tabId, { url });
+    await waitForTabLoad(tabId);
+    // Small extra delay for page to fully render
+    await sleep(500);
+
+    // Inject scraper.js into the tab (provides parseUSCFPage and hasDataRows)
+    await chrome.scripting.executeScript({
+        target: { tabId },
+        files: ['scraper.js'],
+    });
+
+    // Execute parsing inside the tab where DOMParser is available
+    const [result] = await chrome.scripting.executeScript({
+        target: { tabId },
+        func: () => {
+            const html = document.body.parentElement.outerHTML;
+            return {
+                records: parseUSCFPage(html),
+                hasData: hasDataRows(html),
+            };
+        },
+    });
+
+    return result?.result || { records: [], hasData: false };
+}
+
+// Random delay between 3–8 seconds
+function ratingRandomDelay() {
+    const min = 3000;
+    const max = 8000;
+    const ms = Math.floor(Math.random() * (max - min + 1)) + min;
+    return sleep(ms);
+}
+
+// Scrape all USCF tournament history pages for a given USCF ID using a real tab.
+async function scrapeUSCFHistory(tabId, uscfId) {
+    const allRecords = [];
+    let page = 1;
+
+    while (true) {
+        if (ratingShouldStop) break;
+
+        const url = `https://www.uschess.org/msa/MbrDtlTnmtHst.php?${uscfId}.${page}`;
+        ratingLog(`  Fetching page ${page}...`);
+
+        let parsed;
+        try {
+            parsed = await fetchAndParseViaTab(tabId, url);
+        } catch (err) {
+            ratingLog(`  Error loading page ${page}: ${err.message}`, 'error');
+            break;
+        }
+
+        if (!parsed.hasData) {
+            ratingLog(`  No more data on page ${page}, done`);
+            break;
+        }
+
+        ratingLog(`  Page ${page}: found ${parsed.records.length} classical records`, 'success');
+        allRecords.push(...parsed.records);
+
+        page++;
+        await ratingRandomDelay();
+    }
+
+    return allRecords;
+}
+
+// Main USCF rating scraping flow
+async function startRatingScraping(backendUrl, apiKey) {
+    if (ratingIsRunning) return;
+
+    ratingIsRunning = true;
+    ratingShouldStop = false;
+
+    let scrapeTab = null;
+
+    try {
+        setRatingStatus('Fetching student list...');
+        ratingLog('Starting USCF scrape...');
+        ratingLog('Fetching students from backend...');
+
+        const studentsRes = await fetch(`${backendUrl}/scraper/uscf/students`, {
+            headers: { 'X-Scraper-Key': apiKey },
+        });
+
+        if (!studentsRes.ok) {
+            const errText = await studentsRes.text();
+            throw new Error(`Failed to fetch students: HTTP ${studentsRes.status} — ${errText}`);
+        }
+
+        const studentsData = await studentsRes.json();
+        const students = studentsData.data || [];
+
+        if (students.length === 0) {
+            ratingLog('No students found. Done.', 'success');
+            setRatingStatus('No students with USCF IDs found');
+            return;
+        }
+
+        ratingLog(`Found ${students.length} student(s) with USCF IDs`);
+
+        // Open a tab to USCF site and clear Cloudflare challenge
+        setRatingStatus('Opening USCF page for Cloudflare clearance...');
+        ratingLog('Opening USCF tab for Cloudflare challenge...');
+
+        scrapeTab = await chrome.tabs.create({
+            url: 'https://www.uschess.org/msa/MbrDtlMain.php',
+            active: false,
+        });
+
+        await waitForTabLoad(scrapeTab.id);
+        const cleared = await waitForCloudflare(scrapeTab.id);
+
+        if (!cleared) {
+            ratingLog('Cloudflare challenge may not have cleared. Continuing anyway...', 'info');
+        } else {
+            ratingLog('Cloudflare challenge cleared ✓', 'success');
+        }
+
+        setRatingStatus(`Scraping 0/${students.length} students...`);
+
+        let totalInserted = 0;
+        let totalSkipped = 0;
+
+        // Scrape each student using the tab
+        for (let i = 0; i < students.length; i++) {
+            if (ratingShouldStop) {
+                ratingLog('Stopped by user', 'info');
+                setRatingStatus('Stopped');
+                break;
+            }
+
+            const student = students[i];
+            const progress = `${i + 1}/${students.length}`;
+            setRatingStatus(`Scraping ${progress}: USCF ID ${student.uscf_id}...`);
+            ratingLog(`[${progress}] Scraping USCF ID: ${student.uscf_id} (user: ${student.user_id})`);
+
+            const records = await scrapeUSCFHistory(scrapeTab.id, student.uscf_id);
+            ratingLog(`  Total scraped: ${records.length} records`);
+
+            if (records.length === 0) {
+                ratingLog(`  No classical rating records found, skipping upload`, 'info');
+                continue;
+            }
+
+            // Upload to backend
+            ratingLog(`  Uploading ${records.length} records to backend...`);
+            try {
+                const uploadRes = await fetch(`${backendUrl}/scraper/uscf/upload`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-Scraper-Key': apiKey,
+                    },
+                    body: JSON.stringify({
+                        user_id: student.user_id,
+                        records: records,
+                    }),
+                });
+
+                if (!uploadRes.ok) {
+                    const errText = await uploadRes.text();
+                    ratingLog(`  ✗ Upload failed: HTTP ${uploadRes.status} — ${errText}`, 'error');
+                    continue;
+                }
+
+                const uploadData = await uploadRes.json();
+                const result = uploadData.data || {};
+                totalInserted += result.inserted || 0;
+                totalSkipped += result.skipped || 0;
+                ratingLog(`  ✓ Inserted: ${result.inserted}, Skipped: ${result.skipped}`, 'success');
+            } catch (uploadErr) {
+                ratingLog(`  ✗ Upload error: ${uploadErr.message}`, 'error');
+            }
+        }
+
+        if (!ratingShouldStop) {
+            const msg = `Done! Inserted: ${totalInserted}, Skipped: ${totalSkipped}`;
+            ratingLog(msg, 'success');
+            setRatingStatus(msg);
+        }
+    } catch (err) {
+        ratingLog(`Fatal error: ${err.message}`, 'error');
+        setRatingStatus(`Error: ${err.message}`);
+    } finally {
+        // Close the scrape tab
+        if (scrapeTab) {
+            try { await chrome.tabs.remove(scrapeTab.id); } catch {}
+        }
+        ratingIsRunning = false;
+        broadcast({ type: 'ratingDone', text: ratingCurrentStatus });
+    }
+}
+
+// ============================================================
+// MESSAGE LISTENER — handles both scrapers
+// ============================================================
+
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+    // Tournament scraper actions
     if (msg.action === 'startScraping') {
         startScraping(msg.backendUrl, msg.apiKey, msg.delay || 3);
         sendResponse({ ok: true });
@@ -203,6 +458,16 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         sendResponse({ ok: true });
     } else if (msg.action === 'getStatus') {
         sendResponse({ running: isRunning, status: currentStatus });
+    }
+    // USCF rating scraper actions
+    else if (msg.action === 'startRatingScraping') {
+        startRatingScraping(msg.backendUrl, msg.apiKey);
+        sendResponse({ ok: true });
+    } else if (msg.action === 'stopRatingScraping') {
+        ratingShouldStop = true;
+        sendResponse({ ok: true });
+    } else if (msg.action === 'getRatingStatus') {
+        sendResponse({ running: ratingIsRunning, status: ratingCurrentStatus });
     }
     // Return true for async response support
     return true;

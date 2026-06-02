@@ -48,18 +48,14 @@
 
     <!-- USCF Rating Scraper Panel -->
     <div id="tab-ratings" class="tab-panel">
-      <button id="scrapeBtn" class="btn btn-primary">▶ Scrape All Students</button>
+      <button id="ratingStartBtn" class="btn btn-primary">▶ Scrape All Students</button>
+      <button id="ratingStopBtn" class="btn btn-danger" disabled>■ Stop</button>
 
       <div id="ratingStatus" class="status hidden"></div>
-
-      <div id="ratingLogContainer" class="log-container hidden">
-        <h3>Progress Log</h3>
-        <div id="ratingLog" class="log"></div>
-      </div>
+      <div id="ratingLog" class="log"></div>
     </div>
   </div>
 
-  <script src="../scraper.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>
