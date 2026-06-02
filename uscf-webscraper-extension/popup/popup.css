@@ -1,0 +1,307 @@
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+/* Custom scrollbar — webkit (Chrome/Edge) */
+::-webkit-scrollbar {
+  width: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #333355;
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #5c6bc0;
+}
+
+/* Custom scrollbar — Firefox */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #333355 transparent;
+}
+
+body {
+  font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+  width: 400px;
+  min-height: 300px;
+  background: #1a1a2e;
+  color: #e0e0e0;
+  overflow: hidden;
+}
+
+.container {
+  padding: 16px;
+  max-height: 550px;
+  overflow-y: auto;
+}
+
+h1 {
+  font-size: 17px;
+  font-weight: 700;
+  margin-bottom: 2px;
+  color: #ffffff;
+  text-align: center;
+}
+
+.subtitle {
+  font-size: 12px;
+  color: #888;
+  text-align: center;
+  margin-bottom: 14px;
+}
+
+/* ---- Shared Settings ---- */
+
+.settings-section {
+  margin-bottom: 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #2a2a4a;
+}
+
+.field {
+  margin-bottom: 10px;
+}
+
+.field label {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  color: #a0a0b8;
+  margin-bottom: 3px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.field input {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid #2a2a4a;
+  border-radius: 6px;
+  background: #16213e;
+  color: #e0e0e0;
+  font-size: 13px;
+  outline: none;
+  transition: border-color 0.2s;
+}
+
+.field input:focus {
+  border-color: #5c6bc0;
+}
+
+.field input::placeholder {
+  color: #555;
+}
+
+/* Hide number input spinners */
+.field input[type="number"]::-webkit-inner-spin-button,
+.field input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.field input[type="number"] {
+  -moz-appearance: textfield;
+}
+
+/* ---- Tab Bar ---- */
+
+.tab-bar {
+  display: flex;
+  gap: 0;
+  margin-bottom: 14px;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid #2a2a4a;
+}
+
+.tab-btn {
+  flex: 1;
+  padding: 9px 0;
+  border: none;
+  background: #16213e;
+  color: #a0a0b8;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.tab-btn:not(:last-child) {
+  border-right: 1px solid #2a2a4a;
+}
+
+.tab-btn:hover {
+  background: #1e2a4a;
+  color: #e0e0e0;
+}
+
+.tab-btn.active {
+  background: #5c6bc0;
+  color: #ffffff;
+}
+
+/* ---- Tab Panels ---- */
+
+.tab-panel {
+  display: none;
+}
+
+.tab-panel.active {
+  display: block;
+}
+
+/* ---- Buttons ---- */
+
+.btn {
+  width: 100%;
+  padding: 9px;
+  border: none;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  margin-bottom: 6px;
+  transition: opacity 0.2s, background 0.2s;
+}
+
+.btn:hover {
+  opacity: 0.9;
+}
+
+.btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.btn-primary {
+  background: #4caf50;
+  color: #fff;
+}
+
+.btn-secondary {
+  background: #5c6bc0;
+  color: #fff;
+}
+
+.btn-danger {
+  background: #ef5350;
+  color: #fff;
+}
+
+/* ---- Status ---- */
+
+.status {
+  margin-top: 10px;
+  padding: 8px 10px;
+  background: #16213e;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  text-align: center;
+  color: #80cbc4;
+  min-height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.status.info {
+  background: #16213e;
+  color: #6eb5ff;
+  border: 1px solid #1a4d8f33;
+}
+
+.status.success {
+  background: #0d2818;
+  color: #4ade80;
+  border: 1px solid #16a34a33;
+}
+
+.status.error {
+  background: #2d0a0a;
+  color: #f87171;
+  border: 1px solid #dc262633;
+}
+
+/* ---- Log (shared by both panels) ---- */
+
+.log {
+  margin-top: 8px;
+  max-height: 200px;
+  overflow-y: auto;
+  font-size: 11px;
+  font-family: 'Consolas', 'Courier New', monospace;
+  color: #a0a0b8;
+  background: #0f0f23;
+  border: 1px solid #2a2a4a;
+  border-radius: 6px;
+  padding: 8px;
+  line-height: 1.5;
+}
+
+.log:empty {
+  display: none;
+}
+
+/* Tournament log entries */
+.log .entry {
+  margin-bottom: 2px;
+}
+
+.log .entry.success {
+  color: #81c784;
+}
+
+.log .entry.error {
+  color: #ef5350;
+}
+
+.log .entry.info {
+  color: #90caf9;
+}
+
+/* USCF rating log entries */
+.log .log-entry {
+  padding: 1px 0;
+}
+
+.log .log-entry.done {
+  color: #4ade80;
+}
+
+.log .log-entry.err {
+  color: #f87171;
+}
+
+.log .log-entry.skip {
+  color: #fbbf24;
+}
+
+/* ---- USCF Rating Log Container ---- */
+
+.log-container {
+  margin-top: 12px;
+}
+
+.log-container h3 {
+  font-size: 13px;
+  font-weight: 600;
+  color: #aaa;
+  margin-bottom: 8px;
+}
+
+/* ---- Utility ---- */
+
+.hidden {
+  display: none;
+}

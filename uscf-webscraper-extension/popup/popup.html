@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=400">
+  <title>BRS Chess Scraper</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="container">
+    <h1>♟ BRS Chess Scraper</h1>
+    <p class="subtitle">BRS Chess Academy</p>
+
+    <!-- Shared Settings -->
+    <div class="settings-section">
+      <div class="field">
+        <label for="backendUrl">Backend URL</label>
+        <input type="text" id="backendUrl" placeholder="https://your-api.com/api/v1">
+      </div>
+
+      <div class="field">
+        <label for="apiKey">Scraper API Key</label>
+        <input type="password" id="apiKey" placeholder="Enter API key">
+      </div>
+
+      <button id="saveBtn" class="btn btn-secondary">Save Settings</button>
+    </div>
+
+    <!-- Tab Bar -->
+    <div class="tab-bar">
+      <button class="tab-btn active" data-tab="tournaments">Tournaments</button>
+      <button class="tab-btn" data-tab="ratings">USCF Ratings</button>
+    </div>
+
+    <!-- Tournament Scraper Panel -->
+    <div id="tab-tournaments" class="tab-panel active">
+      <div class="field">
+        <label for="delay">Base delay between scrapes (seconds)</label>
+        <input type="number" id="delay" value="3" min="1" max="30">
+      </div>
+
+      <button id="startBtn" class="btn btn-primary">▶ Start Scraping</button>
+      <button id="stopBtn" class="btn btn-danger" disabled>■ Stop</button>
+
+      <div id="tournamentStatus" class="status">Ready</div>
+      <div id="tournamentLog" class="log"></div>
+    </div>
+
+    <!-- USCF Rating Scraper Panel -->
+    <div id="tab-ratings" class="tab-panel">
+      <button id="scrapeBtn" class="btn btn-primary">▶ Scrape All Students</button>
+
+      <div id="ratingStatus" class="status hidden"></div>
+
+      <div id="ratingLogContainer" class="log-container hidden">
+        <h3>Progress Log</h3>
+        <div id="ratingLog" class="log"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="../scraper.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>
